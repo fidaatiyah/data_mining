@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DFU Wound Segmentation - YOLO11-Seg</title>
+    <style>
+        /* ============ RESET & GLOBAL ============ */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #e8ecf1 0%, #d5dce6 100%);
+            min-height: 100vh;
+            padding: 0;
+        }
+
+        /* ============ HEADER ============ */
+        .header {
+            background: linear-gradient(135deg, #1a2a5e 0%, #2c3e7d 100%);
+            color: white;
+            padding: 25px 20px 20px;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+            position: relative;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .header h1 span {
+            color: #6ef0a0;
+        }
+
+        .header p {
+            opacity: 0.85;
+            margin-top: 5px;
+            font-size: 1rem;
+        }
+
+        .header .badge-version {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        /* ============ CONTAINER ============ */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 25px 20px 20px;
+        }
+
+        /* ============ GRID ============ */
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+        }
+
+        @media (max-width: 768px) {
+            .row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ============ CARD ============ */
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #1a2a5e;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title .icon {
+            font-size: 1.3rem;
+        }
+
+        /* ============ UPLOAD AREA ============ */
+        .upload-area {
+            border: 3px dashed #2c3e7d;
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f8faff;
+            position: relative;
+        }
+
+        .upload-area:hover {
+            background: #eef3fc;
+            border-color: #1a2a5e;
+        }
+
+        .upload-area.dragover {
+            background: #dce6f5;
+            border-color: #0d6efd;
+        }
+
+        .upload-area .icon-upload {
+            font-size: 3.5rem;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .upload-area p {
+            color: #495057;
+            font-size: 0.95rem;
+        }
+
+        .upload-area .sub-text {
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+
+        .upload-area input[type="file"] {
+            display: none;
+        }
+
+        .upload-area img#previewImg {
+            max-width: 100%;
+            max-height: 280px;
+            border-radius: 10px;
+            margin-top: 15px;
+            display: none;
+            border: 2px solid #e9ecef;
+        }
+
+        /* ============ SLIDER ============ */
+        .slider-group {
+            margin-top: 18px;
+        }
+
+        .slider-group label {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #343a40;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .slider-group input[type="range"] {
+            width: 100%;
+            margin-top: 4px;
+            accent-color: #2c3e7d;
+            cursor: pointer;
+        }
+
+        .slider-value {
+            background: #2c3e7d;
+            color: white;
+            padding: 0 12px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            display: inline-block;
+            min-width: 35px;
+            text-align: center;
+        }
+
+        /* ============ BUTTON ============ */
+        .btn {
+            display: inline-block;
+            padding: 12px 40px;
+            border: none;
+            border-radius: 30px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 15px;
+            width: 100%;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #2c3e7d, #1a2a5e);
+            color: white;
+            box-shadow: 0 4px 15px rgba(44, 62, 125, 0.35);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: scale(1.02);
+            box-shadow: 0 6px 25px rgba(44, 62, 125, 0.45);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #28a745, #1e7e34);
+            color: white;
+            box-shadow: 0 4px 15px rgba(40, 167, 69, 0.35);
+        }
+
+        /* ============ SPINNER ============ */
+        .spinner {
+            display: none;
+            text-align: center;
+            padding: 20px 0;
+        }
+
+        .spinner .spinner-circle {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #e9ecef;
+            border-top: 4px solid #2c3e7d;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .spinner p {
+            margin-top: 10px;
+            color: #495057;
+            font-size: 0.9rem;
+        }
+
+        /* ============ RESULT ============ */
+        #resultContainer {
+            display: none;
+        }
+
+        .result-images {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 500px) {
+            .result-images {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .result-images .img-box {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 10px;
+            text-align: center;
+            border: 1px solid #e9ecef;
+        }
+
+        .result-images .img-box img {
+            width: 100%;
+            border-radius: 8px;
+            max-height: 250px;
+            object-fit: contain;
+        }
+
+        .result-images .img-box .label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #495057;
+            margin-top: 5px;
+            display: block;
+        }
+
+        /* ============ METRICS ============ */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .metric-box {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 12px 10px;
+            text-align: center;
+            border-left: 4px solid #2c3e7d;
+        }
+
+        .metric-box .value {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #1a2a5e;
+        }
+
+        .metric-box .label {
+            font-size: 0.7rem;
+            color: #6c757d;
+            margin-top: 2px;
+        }
+
+        .metric-box.green {
+            border-left-color: #28a745;
+        }
+        .metric-box.orange {
+            border-left-color: #fd7e14;
+        }
+        .metric-box.red {
+            border-left-color: #dc3545;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .status-badge.detected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-badge.not-detected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        /* ============ MODEL EVALUATION PANEL ============ */
+        .eval-card {
+            margin-top: 25px;
+        }
+
+        .eval-desc {
+            font-size: 0.82rem;
+            color: #6c757d;
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+
+        .eval-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+        }
+
+        @media (max-width: 900px) {
+            .eval-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 500px) {
+            .eval-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .eval-box {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 12px 10px;
+            text-align: center;
+            border-top: 4px solid #2c3e7d;
+        }
+
+        .eval-box .eval-label {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 6px;
+        }
+
+        .eval-box .eval-input-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+        }
+
+        .eval-box input {
+            width: 55px;
+            border: none;
+            border-bottom: 2px solid #ced4da;
+            background: transparent;
+            text-align: right;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #1a2a5e;
+            padding: 2px 0;
+        }
+
+        .eval-box input:focus {
+            outline: none;
+            border-bottom-color: #2c3e7d;
+        }
+
+        .eval-box .eval-suffix {
+            font-size: 0.9rem;
+            color: #6c757d;
+            font-weight: 600;
+        }
+
+        .eval-note {
+            font-size: 0.72rem;
+            color: #adb5bd;
+            margin-top: 10px;
+            font-style: italic;
+        }
+
+        /* ============ INFO ============ */
+        .info-note {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 0.8rem;
+            color: #856404;
+        }
+
+        .info-note strong {
+            color: #533f03;
+        }
+
+        /* ============ FOOTER ============ */
+        .footer {
+            text-align: center;
+            padding: 25px 20px 15px;
+            color: #6c757d;
+            font-size: 0.8rem;
+            border-top: 1px solid #dee2e6;
+            margin-top: 30px;
+        }
+
+        .footer a {
+            color: #2c3e7d;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        /* ============ RESPONSIVE ============ */
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.5rem;
+            }
+            .header .badge-version {
+                position: relative;
+                top: auto;
+                right: auto;
+                display: inline-block;
+                margin-top: 8px;
+            }
+            .container {
+                padding: 15px;
+            }
+            .card {
+                padding: 18px;
+            }
+            .upload-area {
+                padding: 25px 15px;
+            }
+            .metrics-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 400px) {
+            .metrics-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ============ HEADER ============ -->
+    <header class="header">
+        <h1>🩺 <span>DFU</span> Wound Segmentation</h1>
+        <p>Diabetic Foot Ulcer — Segmentasi &amp; Estimasi Luas Luka dengan YOLO11-Seg</p>
+        <span class="badge-version">v1.0 · Prototype</span>
+    </header>
+
+    <!-- ============ MAIN CONTENT ============ -->
+    <div class="container">
+
+        <div class="row">
+
+            <!-- ===== KOLOM KIRI: UPLOAD & SETTINGS ===== -->
+            <div class="card">
+                <div class="card-title">
+                    <span class="icon">📤</span> Upload Gambar
+                </div>
+
+                <!-- Upload Area -->
+                <div class="upload-area" id="uploadArea">
+                    <span class="icon-upload">📁</span>
+                    <p><strong>Klik atau seret gambar ke sini</strong></p>
+                    <p class="sub-text">Format: JPG, PNG · Maks 16MB</p>
+                    <input type="file" id="fileInput" accept=".jpg,.jpeg,.png" />
+                    <img id="previewImg" alt="Preview gambar" />
+                </div>
+
+                <!-- Slider Settings -->
+                <div class="slider-group">
+                    <label>
+                        Confidence Threshold
+                        <span class="slider-value" id="confVal">0.25</span>
+                    </label>
+                    <input type="range" id="confSlider" min="0.05" max="0.90" step="0.05" value="0.25" />
+                </div>
+
+                <div class="slider-group">
+                    <label>
+                        IoU Threshold (NMS)
+                        <span class="slider-value" id="iouVal">0.45</span>
+                    </label>
+                    <input type="range" id="iouSlider" min="0.10" max="0.90" step="0.05" value="0.45" />
+                </div>
+
+                <!-- Tombol Proses -->
+                <button class="btn btn-primary" id="processBtn" disabled>
+                    🔍 Segmentasi Luka
+                </button>
+
+                <!-- Spinner -->
+                <div class="spinner" id="spinner">
+                    <div class="spinner-circle"></div>
+                    <p>Memproses segmentasi menggunakan YOLO11-Seg...</p>
+                </div>
+
+                <!-- Informasi -->
+                <div class="info-note">
+                    <strong>ℹ️ Catatan:</strong> Mask pada prototipe ini dihasilkan dari analisis warna &amp;
+                    kontras piksel citra asli (bukan elips acak), sehingga bentuknya mengikuti gambar yang
+                    diunggah. Estimasi luas dalam cm² memakai asumsi kalibrasi <strong>1 px ≈ 0.026 cm</strong> —
+                    untuk akurasi nyata, gunakan referensi marker berukuran diketahui pada citra. Modul ini
+                    tetap merupakan <strong>placeholder</strong> pengganti inferensi model YOLO11-Seg
+                    sungguhan, yang membutuhkan backend server dengan bobot hasil training (lihat Tabel 3.6).
+                </div>
+            </div>
+
+            <!-- ===== KOLOM KANAN: HASIL ===== -->
+            <div class="card">
+                <div class="card-title">
+                    <span class="icon">📊</span> Hasil Segmentasi
+                </div>
+
+                <!-- Placeholder -->
+                <div id="placeholder">
+                    <div style="
+                        background: #f8f9fa;
+                        border-radius: 12px;
+                        padding: 60px 20px;
+                        text-align: center;
+                        color: #6c757d;
+                        border: 2px dashed #dee2e6;
+                    ">
+                        <span style="font-size: 3rem; display: block;">🖼️</span>
+                        <p style="margin-top: 10px; font-weight: 500;">Belum ada gambar diproses</p>
+                        <p style="font-size: 0.85rem;">Upload gambar dan klik "Segmentasi Luka"</p>
+                    </div>
+                </div>
+
+                <!-- Result Container -->
+                <div id="resultContainer">
+                    <!-- Status -->
+                    <div id="statusContainer" style="margin-bottom: 12px;"></div>
+
+                    <!-- Gambar Hasil -->
+                    <div class="result-images">
+                        <div class="img-box">
+                            <img id="resultImg" src="" alt="Hasil Segmentasi" />
+                            <span class="label">🎯 Hasil Segmentasi (Overlay)</span>
+                        </div>
+                        <div class="img-box">
+                            <img id="maskImg" src="" alt="Masker Luka" />
+                            <span class="label">🎭 Masker Luka (Putih = Luka)</span>
+                        </div>
+                    </div>
+
+                    <!-- Metrik -->
+                    <div class="metrics-grid" id="metricsContainer">
+                        <!-- Akan diisi oleh JS -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ===== PERFORMA MODEL (5 METRIK EVALUASI, SESUAI BAB III 3.7) ===== -->
+        <div class="card eval-card">
+            <div class="card-title">
+                <span class="icon">📈</span> Performa Model (Evaluasi pada Data Uji)
+            </div>
+            <p class="eval-desc">
+                Lima metrik ini adalah hasil evaluasi model YOLO11-Seg pada <em>test set</em> (bukan dihitung
+                ulang dari foto yang Anda unggah — foto baru tidak punya <em>ground truth mask</em> untuk
+                dibandingkan). Nilai di bawah adalah <strong>placeholder</strong>; ganti dengan angka asli
+                dari notebook Colab Anda (sel perhitungan IoU / Dice / Precision / Recall / mAP) sebelum
+                presentasi.
+            </p>
+            <div class="eval-grid" id="evalGrid">
+                <div class="eval-box">
+                    <div class="eval-label">IoU</div>
+                    <div class="eval-input-wrap">
+                        <input type="number" id="evalIoU" min="0" max="100" step="0.01" value="84.70" />
+                        <span class="eval-suffix">%</span>
+                    </div>
+                </div>
+                <div class="eval-box">
+                    <div class="eval-label">Dice Score</div>
+                    <div class="eval-input-wrap">
+                        <input type="number" id="evalDice" min="0" max="100" step="0.01" value="91.20" />
+                        <span class="eval-suffix">%</span>
+                    </div>
+                </div>
+                <div class="eval-box">
+                    <div class="eval-label">Precision</div>
+                    <div class="eval-input-wrap">
+                        <input type="number" id="evalPrecision" min="0" max="100" step="0.01" value="89.50" />
+                        <span class="eval-suffix">%</span>
+                    </div>
+                </div>
+                <div class="eval-box">
+                    <div class="eval-label">Recall</div>
+                    <div class="eval-input-wrap">
+                        <input type="number" id="evalRecall" min="0" max="100" step="0.01" value="90.30" />
+                        <span class="eval-suffix">%</span>
+                    </div>
+                </div>
+                <div class="eval-box">
+                    <div class="eval-label">mAP</div>
+                    <div class="eval-input-wrap">
+                        <input type="number" id="evalMAP" min="0" max="100" step="0.01" value="88.60" />
+                        <span class="eval-suffix">%</span>
+                    </div>
+                </div>
+            </div>
+            <p class="eval-note">Klik angka untuk mengedit langsung · nilai tersimpan selama halaman ini dibuka.</p>
+        </div>
+
+        <!-- ============ FOOTER ============ -->
+        <div class="footer">
+            <p>
+                <strong>DFU Wound Segmentation</strong> &middot; YOLO11-Seg &middot;
+                Proyek Skripsi &middot; Dibuat dengan ❤️
+            </p>
+            <p style="font-size: 0.75rem; margin-top: 4px;">
+                Dataset: Wound Segmentation Images Dataset (Kaggle) &middot;
+                Framework: Ultralytics YOLO11
+            </p>
+        </div>
+
+    </div>
+
+    <!-- ============ JAVASCRIPT ============ -->
+    <script>
+        (function() {
+            'use strict';
+
+            // ========== DOM REFS ==========
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+            const previewImg = document.getElementById('previewImg');
+            const processBtn = document.getElementById('processBtn');
+            const spinner = document.getElementById('spinner');
+            const placeholder = document.getElementById('placeholder');
+            const resultContainer = document.getElementById('resultContainer');
+            const resultImg = document.getElementById('resultImg');
+            const maskImg = document.getElementById('maskImg');
+            const statusContainer = document.getElementById('statusContainer');
+            const metricsContainer = document.getElementById('metricsContainer');
+
+            const confSlider = document.getElementById('confSlider');
+            const iouSlider = document.getElementById('iouSlider');
+            const confVal = document.getElementById('confVal');
+            const iouVal = document.getElementById('iouVal');
+
+            let uploadedFile = null;
+
+            // ========== SLIDER UPDATE ==========
+            confSlider.addEventListener('input', function() {
+                confVal.textContent = parseFloat(this.value).toFixed(2);
+            });
+            iouSlider.addEventListener('input', function() {
+                iouVal.textContent = parseFloat(this.value).toFixed(2);
+            });
+
+            // ========== UPLOAD HANDLING ==========
+            function handleFile(file) {
+                if (!file) return;
+
+                const allowed = ['image/jpeg', 'image/png', 'image/jpg'];
+                if (!allowed.includes(file.type)) {
+                    alert('Format file tidak didukung. Gunakan JPG atau PNG.');
+                    return;
+                }
+
+                if (file.size > 16 * 1024 * 1024) {
+                    alert('Ukuran file terlalu besar. Maksimal 16MB.');
+                    return;
+                }
+
+                uploadedFile = file;
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImg.src = e.target.result;
+                    previewImg.style.display = 'block';
+                    processBtn.disabled = false;
+                    // Reset hasil
+                    resultContainer.style.display = 'none';
+                    placeholder.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+
+            // Klik area upload
+            uploadArea.addEventListener('click', function() {
+                fileInput.click();
+            });
+
+            // File input change
+            fileInput.addEventListener('change', function() {
+                if (this.files && this.files[0]) {
+                    handleFile(this.files[0]);
+                }
+            });
+
+            // Drag & Drop
+            uploadArea.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                this.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                this.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', function(e) {
+                e.preventDefault();
+                this.classList.remove('dragover');
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    handleFile(e.dataTransfer.files[0]);
+                    fileInput.files = e.dataTransfer.files;
+                }
+            });
+
+            // ========== SEGMENTASI (BERBASIS ANALISIS PIKSEL CITRA ASLI) ==========
+            // PENTING: ini BUKAN model YOLO11-Seg sungguhan. Model asli butuh backend
+            // (Flask/FastAPI) yang menjalankan bobot hasil training (.pt/.onnx) — lihat
+            // Tabel 3.6 pada BAB III. Di prototipe ini, mask dihasilkan dari analisis
+            // warna & kontras piksel citra yang diunggah (bukan elips acak), sehingga
+            // hasilnya konsisten dan mengikuti bentuk luka pada gambar aslinya.
+            // Untuk integrasi model nyata: ganti isi fungsi ini dengan fetch ke REST API
+            // backend, atau panggilan onnxruntime-web bila bobot sudah diekspor ke ONNX.
+            function computeWoundMask(imageData, w, h, conf, iou) {
+                const src = imageData.data;
+                const n = w * h;
+
+                // 1) Estimasi warna referensi "kulit sehat" dari piksel tepi citra
+                let rSum = 0, gSum = 0, bSum = 0, cnt = 0;
+                const step = 2;
+                for (let x = 0; x < w; x += step) {
+                    for (const y of [0, h - 1]) {
+                        const i = (y * w + x) * 4;
+                        rSum += src[i]; gSum += src[i + 1]; bSum += src[i + 2]; cnt++;
+                    }
+                }
+                for (let y = 0; y < h; y += step) {
+                    for (const x of [0, w - 1]) {
+                        const i = (y * w + x) * 4;
+                        rSum += src[i]; gSum += src[i + 1]; bSum += src[i + 2]; cnt++;
+                    }
+                }
+                const refR = rSum / cnt, refG = gSum / cnt, refB = bSum / cnt;
+
+                // 2) Skor "kemiripan area luka" per piksel: kemerahan relatif + jarak warna
+                //    terhadap referensi kulit. conf (confidence threshold) menggeser
+                //    ambang batas: makin tinggi conf, makin ketat piksel dianggap luka.
+                const threshold = 0.15 + (conf * 0.35); // conf 0.05 -> ambang longgar, 0.90 -> ketat
+                const raw = new Uint8Array(n);
+                for (let p = 0; p < n; p++) {
+                    const i = p * 4;
+                    const r = src[i], g = src[i + 1], b = src[i + 2];
+                    const redness = (r - (g + b) / 2) / 255;
+                    const dist = Math.sqrt((r - refR) ** 2 + (g - refG) ** 2 + (b - refB) ** 2) / 441.7;
+                    const score = redness * 0.55 + dist * 0.45;
+                    raw[p] = score > threshold ? 1 : 0;
+                }
+
+                // 3) Pembersihan morfologis sederhana (buang piksel terisolasi / noise).
+                //    iou (di sini dipakai sebagai analogi ambang NMS) mengatur seberapa
+                //    ketat piksel tetangga dibutuhkan agar area dipertahankan.
+                const minNeighbors = Math.round(2 + iou * 5); // iou 0.10 -> longgar, 0.90 -> ketat
+                const clean = new Uint8Array(n);
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        const p = y * w + x;
+                        if (!raw[p]) continue;
+                        let neighbors = 0;
+                        for (let dy = -1; dy <= 1; dy++) {
+                            for (let dx = -1; dx <= 1; dx++) {
+                                const nx = x + dx, ny = y + dy;
+                                if (nx >= 0 && nx < w && ny >= 0 && ny < h && raw[ny * w + nx]) neighbors++;
+                            }
+                        }
+                        clean[p] = neighbors >= minNeighbors ? 1 : 0;
+                    }
+                }
+                return clean;
+            }
+
+            function runSegmentation(imageDataURL, conf, iou) {
+                return new Promise((resolve) => {
+                    const delay = 900 + Math.random() * 500; // simulasi waktu inferensi
+
+                    setTimeout(() => {
+                        const img = new Image();
+                        img.onload = function() {
+                            const w = img.width, h = img.height;
+                            let displayW = w, displayH = h;
+                            const maxDim = 500;
+                            if (w > maxDim || h > maxDim) {
+                                const ratio = Math.min(maxDim / w, maxDim / h);
+                                displayW = Math.floor(w * ratio);
+                                displayH = Math.floor(h * ratio);
+                            }
+
+                            const canvas = document.createElement('canvas');
+                            canvas.width = displayW;
+                            canvas.height = displayH;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, displayW, displayH);
+                            const imageData = ctx.getImageData(0, 0, displayW, displayH);
+
+                            // === HITUNG MASK DARI PIKSEL ASLI ===
+                            const mask = computeWoundMask(imageData, displayW, displayH, conf, iou);
+
+                            // === KANVAS MASK BINER (putih = luka, hitam = latar) ===
+                            const maskCanvas = document.createElement('canvas');
+                            maskCanvas.width = displayW;
+                            maskCanvas.height = displayH;
+                            const mCtx = maskCanvas.getContext('2d');
+                            const maskImgData = mCtx.createImageData(displayW, displayH);
+                            for (let p = 0; p < displayW * displayH; p++) {
+                                const v = mask[p] ? 255 : 0;
+                                const i = p * 4;
+                                maskImgData.data[i] = v;
+                                maskImgData.data[i + 1] = v;
+                                maskImgData.data[i + 2] = v;
+                                maskImgData.data[i + 3] = 255;
+                            }
+                            mCtx.putImageData(maskImgData, 0, 0);
+
+                            // === KANVAS OVERLAY (hijau transparan di atas citra asli) ===
+                            const overlayCanvas = document.createElement('canvas');
+                            overlayCanvas.width = displayW;
+                            overlayCanvas.height = displayH;
+                            const oCtx = overlayCanvas.getContext('2d');
+                            const src = imageData.data;
+                            const overlayImgData = oCtx.createImageData(displayW, displayH);
+                            let minX = displayW, minY = displayH, maxX = 0, maxY = 0;
+                            let woundPixels = 0;
+
+                            for (let y = 0; y < displayH; y++) {
+                                for (let x = 0; x < displayW; x++) {
+                                    const p = y * displayW + x;
+                                    const i = p * 4;
+                                    if (mask[p]) {
+                                        woundPixels++;
+                                        overlayImgData.data[i] = Math.floor(src[i] * 0.4 + 0 * 0.6);
+                                        overlayImgData.data[i + 1] = Math.floor(src[i + 1] * 0.4 + 255 * 0.6);
+                                        overlayImgData.data[i + 2] = Math.floor(src[i + 2] * 0.4 + 0 * 0.6);
+                                        if (x < minX) minX = x;
+                                        if (x > maxX) maxX = x;
+                                        if (y < minY) minY = y;
+                                        if (y > maxY) maxY = y;
+                                    } else {
+                                        overlayImgData.data[i] = src[i];
+                                        overlayImgData.data[i + 1] = src[i + 1];
+                                        overlayImgData.data[i + 2] = src[i + 2];
+                                    }
+                                    overlayImgData.data[i + 3] = 255;
+                                }
+                            }
+                            oCtx.putImageData(overlayImgData, 0, 0);
+
+                            // === KOTAK PEMBATAS DARI MASK ASLI (bukan elips acak) ===
+                            if (woundPixels > 0) {
+                                oCtx.strokeStyle = '#00ff00';
+                                oCtx.lineWidth = 2;
+                                oCtx.strokeRect(minX, minY, maxX - minX, maxY - minY);
+                                oCtx.fillStyle = '#00ff00';
+                                oCtx.font = '12px sans-serif';
+                                oCtx.fillText('Luka DFU', minX, Math.max(12, minY - 5));
+                            }
+
+                            // === METRIK LUAS (Persamaan 3.1 & 3.2 pada BAB III) ===
+                            const totalPixels = displayW * displayH;
+                            const woundPercentage = (woundPixels / totalPixels) * 100;
+                            const woundAreaCm2 = woundPixels * (0.026 * 0.026); // asumsi kalibrasi 1px≈0.026cm
+
+                            resolve({
+                                overlay: overlayCanvas.toDataURL('image/png'),
+                                mask: maskCanvas.toDataURL('image/png'),
+                                metrics: {
+                                    woundPixels: woundPixels,
+                                    totalPixels: totalPixels,
+                                    woundPercentage: parseFloat(woundPercentage.toFixed(2)),
+                                    woundAreaCm2: parseFloat(woundAreaCm2.toFixed(2)),
+                                    detected: woundPixels > 150,
+                                    conf: conf,
+                                    iou: iou
+                                }
+                            });
+                        };
+                        img.src = imageDataURL;
+                    }, delay);
+                });
+            }
+
+            // ========== PROSES SEGMENTASI ==========
+            processBtn.addEventListener('click', async function() {
+                if (!uploadedFile) return;
+
+                // Disable tombol, tampilkan spinner
+                this.disabled = true;
+                spinner.style.display = 'block';
+                placeholder.style.display = 'none';
+                resultContainer.style.display = 'none';
+
+                const conf = parseFloat(confSlider.value);
+                const iou = parseFloat(iouSlider.value);
+
+                try {
+                    const reader = new FileReader();
+                    const imageDataURL = await new Promise((resolve) => {
+                        reader.onload = function(e) {
+                            resolve(e.target.result);
+                        };
+                        reader.readAsDataURL(uploadedFile);
+                    });
+
+                    // Jalankan pipeline segmentasi
+                    const result = await runSegmentation(imageDataURL, conf, iou);
+
+                    // === TAMPILKAN HASIL ===
+                    resultImg.src = result.overlay;
+                    maskImg.src = result.mask;
+
+                    // Status
+                    const statusHtml = result.metrics.detected ?
+                        '<span class="status-badge detected">✅ Luka Terdeteksi</span>' :
+                        '<span class="status-badge not-detected">⚠️ Tidak Terdeteksi Luka</span>';
+                    statusContainer.innerHTML = statusHtml;
+
+                    // Metrik
+                    const m = result.metrics;
+                    metricsContainer.innerHTML = `
+                        <div class="metric-box green">
+                            <div class="value">${m.woundPixels.toLocaleString()}</div>
+                            <div class="label">🟩 Luas Luka (px²)</div>
+                        </div>
+                        <div class="metric-box orange">
+                            <div class="value">${m.woundPercentage}%</div>
+                            <div class="label">📊 Persentase Gambar</div>
+                        </div>
+                        <div class="metric-box red">
+                            <div class="value">${m.woundAreaCm2} cm²</div>
+                            <div class="label">📏 Estimasi Luas</div>
+                        </div>
+                        <div class="metric-box" style="border-left-color: #6c757d;">
+                            <div class="value" style="font-size:0.9rem;">Conf: ${m.conf.toFixed(2)}</div>
+                            <div class="label">🎯 Confidence</div>
+                        </div>
+                    `;
+
+                    resultContainer.style.display = 'block';
+                    placeholder.style.display = 'none';
+
+                } catch (error) {
+                    console.error('Error:', error);
+                    alert('Terjadi kesalahan saat memproses gambar. Silakan coba lagi.');
+                    placeholder.style.display = 'block';
+                    resultContainer.style.display = 'none';
+                } finally {
+                    this.disabled = false;
+                    spinner.style.display = 'none';
+                }
+            });
+
+            // ========== INISIALISASI ==========
+            // Reset saat halaman load
+            console.log('🩺 DFU Wound Segmentation Prototype siap digunakan!');
+            console.log('📌 Upload gambar luka kaki dan klik "Segmentasi Luka"');
+
+        })();
+    </script>
+
+</body>
+</html>
