@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DFU Wound Segmentation - YOLO11-Seg</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+
+    <!-- ============ HEADER ============ -->
+    <header class="header">
+        <h1>🩺 <span>DFU</span> Wound Segmentation</h1>
+        <p>Diabetic Foot Ulcer — Segmentasi &amp; Estimasi Luas Luka dengan YOLO11-Seg</p>
+        <span class="badge-version">v2.0 · {{ "Terhubung ke Model" if model_source == "custom" else ("Mode Demo" if model_source == "fallback" else "Model Belum Siap") }}</span>
+    </header>
+
+    {% if model_source == 'fallback' %}
+    <div class="container" style="padding-bottom:0;">
+      <div class="info-note" style="border-left-color:#dc3545;">
+        <strong>⚠️ Mode demo.</strong> <code>models/best.pt</code> belum ditemukan di server — sistem memakai
+        bobot YOLO11-Seg pretrained (COCO), bukan model hasil training skripsi. Taruh <code>best.pt</code> Anda
+        di folder <code>models/</code> lalu restart server untuk hasil yang sesuai domain DFU.
+      </div>
+    </div>
+    {% elif model_error %}
+    <div class="container" style="padding-bottom:0;">
+      <div class="info-note" style="border-left-color:#dc3545; background:#f8d7da; color:#721c24;">
+        <strong>⚠️ Model belum siap.</strong> {{ model_error }}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- ============ MAIN CONTENT ============ -->
+    <div class="container">
+
+        <div class="row">
+
+            <!-- ===== KOLOM KIRI: UPLOAD & SETTINGS ===== -->
+            <div class="card">
+                <div class="card-title">
+                    <span class="icon">📤</span> Upload Gambar
+                </div>
+
+                <!-- Upload Area -->
+                <div class="upload-area" id="uploadArea">
+                    <span class="icon-upload">📁</span>
+                    <p><strong>Klik atau seret gambar ke sini</strong></p>
+                    <p class="sub-text">Format: JPG, PNG · Maks 16MB</p>
+                    <input type="file" id="fileInput" accept=".jpg,.jpeg,.png" />
+                    <img id="previewImg" alt="Preview gambar" />
+                </div>
+
+                <!-- Slider Settings -->
+                <div class="slider-group">
+                    <label>
+                        Confidence Threshold
+                        <span class="slider-value" id="confVal">0.25</span>
+                    </label>
+                    <input type="range" id="confSlider" min="0.05" max="0.90" step="0.05" value="0.25" />
+                </div>
+
+                <div class="slider-group">
+                    <label>
+                        IoU Threshold (NMS)
+                        <span class="slider-value" id="iouVal">0.45</span>
+                    </label>
+                    <input type="range" id="iouSlider" min="0.10" max="0.90" step="0.05" value="0.45" />
+                </div>
+
+                <!-- Tombol Proses -->
+                <button class="btn btn-primary" id="processBtn" disabled>
+                    🔍 Segmentasi Luka
+                </button>
+
+                <!-- Spinner -->
+                <div class="spinner" id="spinner">
+                    <div class="spinner-circle"></div>
+                    <p>Memproses segmentasi menggunakan YOLO11-Seg...</p>
+                </div>
+
+                <!-- Informasi -->
+                <div class="info-note">
+                    <strong>&#8505;&#65039; Catatan:</strong> Citra dikirim ke backend Flask dan diproses oleh
+                    model YOLO11-Seg sungguhan (bukan simulasi di browser) &mdash; sesuai arsitektur client-server
+                    pada Tabel 3.6. Estimasi luas dalam cm&sup2; memakai asumsi kalibrasi
+                    <strong>1 px &asymp; 0.026 cm</strong>; untuk akurasi nyata, gunakan referensi marker
+                    berukuran diketahui pada citra.
+                </div>
+            </div>
+
+            <!-- ===== KOLOM KANAN: HASIL ===== -->
+            <div class="card">
+                <div class="card-title">
+                    <span class="icon">📊</span> Hasil Segmentasi
+                </div>
+
+                <!-- Placeholder -->
+                <div id="placeholder">
+                    <div style="
+                        background: #f8f9fa;
+                        border-radius: 12px;
+                        padding: 60px 20px;
+                        text-align: center;
+                        color: #6c757d;
+                        border: 2px dashed #dee2e6;
+                    ">
+                        <span style="font-size: 3rem; display: block;">🖼️</span>
+                        <p style="margin-top: 10px; font-weight: 500;">Belum ada gambar diproses</p>
+                        <p style="font-size: 0.85rem;">Upload gambar dan klik "Segmentasi Luka"</p>
+                    </div>
+                </div>
+
+                <!-- Result Container -->
+                <div id="resultContainer">
+                    <!-- Status -->
+                    <div id="statusContainer" style="margin-bottom: 12px;"></div>
+
+                    <!-- Gambar Hasil -->
+                    <div class="result-images">
+                        <div class="img-box">
+                            <img id="resultImg" src="" alt="Hasil Segmentasi" />
+                            <span class="label">🎯 Hasil Segmentasi (Overlay)</span>
+                        </div>
+                        <div class="img-box">
+                            <img id="maskImg" src="" alt="Masker Luka" />
+                            <span class="label">🎭 Masker Luka (Putih = Luka)</span>
+                        </div>
+                    </div>
+
+                    <!-- Metrik -->
+                    <div class="metrics-grid" id="metricsContainer">
+                        <!-- Akan diisi oleh JS -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ===== PERFORMA MODEL (5 METRIK EVALUASI, SESUAI BAB III 3.7) ===== -->
+        <div class="card eval-card">
+            <div class="card-title">
+                <span class="icon">📈</span> Performa Model (Evaluasi pada Data Uji)
+            </div>
+            <p class="eval-desc">
+                Lima metrik ini adalah hasil evaluasi model YOLO11-Seg pada <em>test set</em> (bukan dihitung
+                ulang dari foto yang Anda unggah — foto baru tidak punya <em>ground truth mask</em> untuk
+                dibandingkan). Nilai di bawah adalah <strong>placeholder</strong>; ganti dengan angka asli
+                dari notebook Colab Anda (sel perhitungan IoU / Dice / Precision / Recall / mAP) sebelum
+                presentasi.
+            </p>
+            <div class="eval-grid" id="evalGrid">
+                <div class="eval-box">
+                    <div class="eval-label">IoU</div>
+                    <div class="eval-input-wrap">
+                        <input type="number" id="evalIoU" min="0" max="100" step="0.01" value="84.70" />
+                        <span class="eval-suffix">%</span>
+                    </div>
+                </div>
+                <div class="eval-box">
+                    <div class="eval-label">Dice Score</div>
+                    <div class="eval-input-wrap">
+                        <input type="number" id="evalDice" min="0" max="100" step="0.01" value="91.20" />
+                        <span class="eval-suffix">%</span>
+                    </div>
+                </div>
+                <div class="eval-box">
+                    <div class="eval-label">Precision</div>
+                    <div class="eval-input-wrap">
+                        <input type="number" id="evalPrecision" min="0" max="100" step="0.01" value="89.50" />
+                        <span class="eval-suffix">%</span>
+                    </div>
+                </div>
+                <div class="eval-box">
+                    <div class="eval-label">Recall</div>
+                    <div class="eval-input-wrap">
+                        <input type="number" id="evalRecall" min="0" max="100" step="0.01" value="90.30" />
+                        <span class="eval-suffix">%</span>
+                    </div>
+                </div>
+                <div class="eval-box">
+                    <div class="eval-label">mAP</div>
+                    <div class="eval-input-wrap">
+                        <input type="number" id="evalMAP" min="0" max="100" step="0.01" value="88.60" />
+                        <span class="eval-suffix">%</span>
+                    </div>
+                </div>
+            </div>
+            <p class="eval-note">Klik angka untuk mengedit langsung · nilai tersimpan selama halaman ini dibuka.</p>
+        </div>
+
+        <!-- ============ FOOTER ============ -->
+        <div class="footer">
+            <p>
+                <strong>DFU Wound Segmentation</strong> &middot; YOLO11-Seg &middot;
+                Proyek Skripsi &middot; Dibuat dengan ❤️
+            </p>
+            <p style="font-size: 0.75rem; margin-top: 4px;">
+                Dataset: Wound Segmentation Images Dataset (Kaggle) &middot;
+                Framework: Ultralytics YOLO11
+            </p>
+        </div>
+
+    </div>
+
+    <!-- ============ JAVASCRIPT ============ -->
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

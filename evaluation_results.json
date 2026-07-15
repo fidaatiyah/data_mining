@@ -1,0 +1,57 @@
+{
+  "note": "Isi nilai '--' di bawah ini dengan angka hasil pengujian ASLI dari notebook/Bab 4 skripsi Anda. Struktur mengikuti Tabel 3.5 (Skenario Pengujian) pada dokumen skripsi.",
+  "scenarios": [
+    {
+      "id": 1,
+      "nama": "Segmentasi YOLO11-Seg (baseline)",
+      "tujuan": "Mengevaluasi performa dasar model dalam mensegmentasi area luka DFU",
+      "metrik": {
+        "IoU": "--",
+        "Dice": "--",
+        "Precision": "--",
+        "Recall": "--"
+      }
+    },
+    {
+      "id": 2,
+      "nama": "Hyperparameter tuning",
+      "tujuan": "Mengevaluasi pengaruh perubahan learning rate, batch size, dan epoch terhadap performa segmentasi",
+      "metrik": {
+        "IoU": "--",
+        "Dice": "--",
+        "Precision": "--",
+        "Recall": "--"
+      }
+    },
+    {
+      "id": 3,
+      "nama": "Perbandingan ukuran model YOLO11-Seg (n/s/m)",
+      "tujuan": "Membandingkan trade-off antara akurasi segmentasi dan efisiensi komputasi pada varian ukuran model",
+      "metrik": {
+        "IoU": "--",
+        "Dice": "--",
+        "Waktu Inferensi": "--"
+      }
+    },
+    {
+      "id": 4,
+      "nama": "Validasi pengukuran luas luka",
+      "tujuan": "Mengevaluasi konsistensi hasil pengukuran luas luka berbasis mask terhadap luas pada ground truth",
+      "metrik": {
+        "MAE": "--",
+        "Korelasi Luas": "--"
+      }
+    },
+    {
+      "id": 5,
+      "nama": "Cross-validation",
+      "tujuan": "Menguji stabilitas dan konsistensi performa model menggunakan skema k-fold cross-validation",
+      "metrik": {
+        "Rata-rata IoU": "--",
+        "Std. Dev IoU": "--",
+        "Rata-rata Dice": "--",
+        "Std. Dev Dice": "--"
+      }
+    }
+  ]
+}
